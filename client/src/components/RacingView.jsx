@@ -181,8 +181,8 @@ export default function RacingView() {
 
       const stats = computeStats(clamped, nextTotal, nextCorrect);
 
-      // Exact completion -> cancel pending throttle and finish immediately
-      if (text.length > 0 && clamped === text) {
+      // Completion upon reaching full passage length -> cancel pending throttle and finish immediately
+      if (text.length > 0 && clamped.length >= text.length) {
         finishedRef.current = true;
         setFinishedLocal(true);
         clearThrottle();
@@ -625,12 +625,7 @@ export default function RacingView() {
         {!isSpectator && !finishedLocal && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 bg-slate-950/50 px-5 py-2.5 text-xs">
             <div className="flex items-center gap-2">
-              {typed.length === text.length && hasMismatch ? (
-                <span className="inline-flex items-center gap-1.5 font-medium text-rose-300">
-                  <AlertCircle className="h-3.5 w-3.5" />
-                  Fix highlighted typo(s) to finish the race!
-                </span>
-              ) : hasMismatch ? (
+              {hasMismatch ? (
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
                   <AlertCircle className="h-3.5 w-3.5" />
                   Typo detected — press Backspace to fix
