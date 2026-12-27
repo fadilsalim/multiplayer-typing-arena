@@ -1,7 +1,7 @@
 # TypeArena — Real-Time Multiplayer Typing Arena
 
-> **Live Demo (Vercel):** [https://multiplayer-typing-arena.vercel.app](https://multiplayer-typing-arena.vercel.app)
-> **Backend API (Render):** [https://typearena-api.onrender.com/api/health](https://typearena-api.onrender.com/api/health)
+- **Live Demo (Vercel):** [https://multiplayer-typing-arena.vercel.app](https://multiplayer-typing-arena.vercel.app)
+- **Backend API (Render):** [https://typearena-api.onrender.com/api/health](https://typearena-api.onrender.com/api/health)
 
 ---
 
