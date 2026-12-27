@@ -40,6 +40,8 @@ function createPlayerRecord({ id, name, color, isSpectator = false }) {
     cursorIndex: 0,
     progress: 0,
     wpm: 0,
+    rawWpm: 0,
+    netWpm: 0,
     accuracy: 100,
     finished: false,
     finishTimeMs: null,
@@ -51,6 +53,8 @@ function resetPlayerForRace(player) {
   player.cursorIndex = 0;
   player.progress = 0;
   player.wpm = 0;
+  player.rawWpm = 0;
+  player.netWpm = 0;
   player.accuracy = 100;
   player.finished = false;
   player.finishTimeMs = null;
@@ -108,13 +112,13 @@ export function createRoomStore() {
     const finishedRacers = Array.from(room.players.values())
       .filter((p) => !p.isSpectator && p.finished)
       .sort((a, b) => {
+        if (b.netWpm !== a.netWpm) {
+          return b.netWpm - a.netWpm;
+        }
         if (a.finishTimeMs !== b.finishTimeMs) {
           return a.finishTimeMs - b.finishTimeMs;
         }
-        if (a.accuracy !== b.accuracy) {
-          return b.accuracy - a.accuracy;
-        }
-        return b.wpm - a.wpm;
+        return b.accuracy - a.accuracy;
       });
 
     finishedRacers.forEach((player, index) => {
@@ -144,6 +148,8 @@ export function createRoomStore() {
         rank: p.rank,
         finishTimeMs: p.finishTimeMs,
         wpm: p.wpm,
+        rawWpm: p.rawWpm,
+        netWpm: p.netWpm,
         accuracy: p.accuracy,
         disconnected: p.disconnected,
         dnf: false,
@@ -155,6 +161,8 @@ export function createRoomStore() {
         rank: null,
         finishTimeMs: null,
         wpm: p.wpm,
+        rawWpm: p.rawWpm,
+        netWpm: p.netWpm,
         accuracy: p.accuracy,
         disconnected: p.disconnected,
         dnf: true,
@@ -448,14 +456,18 @@ export function createRoomStore() {
     const passageLength = room.passage?.text?.length || 0;
     const finishTimeMs = Math.max(0, Date.now() - (room.startTime ?? Date.now()));
     const minutes = Math.max(finishTimeMs, 1) / 60000;
-    const wpm = Math.round(passageLength / 5 / minutes);
     const accuracy = Number(
       clamp(toFiniteNumber(payload.accuracy, player.accuracy), 0, 100).toFixed(2)
     );
+    const grossWpm = passageLength / 5 / minutes;
+    const rawWpm = Math.max(0, Math.round(grossWpm));
+    const netWpm = Math.max(0, Math.round(grossWpm * (accuracy / 100)));
 
     player.finished = true;
     player.finishTimeMs = finishTimeMs;
-    player.wpm = wpm;
+    player.rawWpm = rawWpm;
+    player.netWpm = netWpm;
+    player.wpm = netWpm;
     player.accuracy = accuracy;
     player.cursorIndex = passageLength;
     player.progress = 100;

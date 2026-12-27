@@ -90,7 +90,7 @@ export default function FinishedView({ onLeave }) {
             Winner:{' '}
             <span className="font-bold text-white">{winner.name}</span> with{' '}
             <span className="font-mono font-semibold text-indigo-300">
-              {winner.wpm} WPM
+              {winner.netWpm ?? winner.wpm} Net WPM
             </span>{' '}
             in{' '}
             <span className="font-mono font-semibold text-emerald-300">
@@ -121,13 +121,14 @@ export default function FinishedView({ onLeave }) {
 
       <div className="overflow-hidden rounded-2xl border border-slate-800/90 bg-slate-900/75 shadow-xl backdrop-blur-xl">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[540px] border-collapse text-left">
+          <table className="w-full min-w-[640px] border-collapse text-left">
             <thead>
               <tr className="border-b border-slate-800 bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 <th className="px-5 py-3.5">Rank</th>
                 <th className="px-5 py-3.5">Player</th>
-                <th className="px-5 py-3.5 text-right">WPM</th>
+                <th className="px-5 py-3.5 text-right">Raw WPM</th>
                 <th className="px-5 py-3.5 text-right">Accuracy</th>
+                <th className="px-5 py-3.5 text-right">Net WPM</th>
                 <th className="px-5 py-3.5 text-right">Official Time</th>
               </tr>
             </thead>
@@ -168,8 +169,8 @@ export default function FinishedView({ onLeave }) {
                         )}
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-right font-mono font-semibold text-indigo-300">
-                      {entry.dnf ? '—' : entry.wpm}
+                    <td className="px-5 py-4 text-right font-mono font-medium text-slate-300">
+                      {entry.dnf ? '—' : (entry.rawWpm ?? entry.wpm)}
                     </td>
                     <td className="px-5 py-4 text-right font-mono font-semibold text-emerald-300">
                       {entry.dnf
@@ -177,6 +178,9 @@ export default function FinishedView({ onLeave }) {
                         : `${Number(entry.accuracy).toFixed(
                             Number.isInteger(entry.accuracy) ? 0 : 1
                           )}%`}
+                    </td>
+                    <td className="px-5 py-4 text-right font-mono font-semibold text-indigo-300">
+                      {entry.dnf ? '—' : (entry.netWpm ?? entry.wpm)}
                     </td>
                     <td className="px-5 py-4 text-right font-mono font-bold text-white">
                       {entry.dnf ? 'DNF' : formatTimeMs(entry.finishTimeMs)}

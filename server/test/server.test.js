@@ -241,6 +241,97 @@ describe('Typing Arena /server', () => {
     assert.equal(allowedStart.ok, true);
   });
 
+  it('computes net WPM on race:finish scaled by accuracy (including 50% and 0%)', async () => {
+    const p1 = await connectClient();
+    const p2 = await connectClient();
+
+    const created = await emitAck(p1, 'room:create', {
+      playerName: 'HalfAcc',
+      mode: 'english',
+    });
+    await emitAck(p2, 'room:join', {
+      roomCode: created.roomCode,
+      playerName: 'ZeroAcc',
+    });
+    await emitAck(p2, 'room:toggleReady');
+
+    const startPromise = waitForEvent(p1, 'race:start');
+    await emitAck(p1, 'room:start');
+    await startPromise;
+
+    await delay(40);
+    const passageLength = created.room.passage.text.length;
+
+    const p1Finish = await emitAck(p1, 'race:finish', { accuracy: 50 });
+    assert.equal(p1Finish.ok, true);
+    const p1GrossWpm = passageLength / 5 / (Math.max(p1Finish.finishTimeMs, 1) / 60000);
+    const expectedP1RawWpm = Math.max(0, Math.round(p1GrossWpm));
+    const expectedP1NetWpm = Math.max(0, Math.round(p1GrossWpm * 0.5));
+    assert.equal(p1Finish.rawWpm, expectedP1RawWpm);
+    assert.equal(p1Finish.netWpm, expectedP1NetWpm);
+    assert.equal(p1Finish.wpm, expectedP1NetWpm);
+
+    const p2Finish = await emitAck(p2, 'race:finish', { accuracy: 0 });
+    assert.equal(p2Finish.ok, true);
+    assert.equal(p2Finish.netWpm, 0);
+    assert.equal(p2Finish.wpm, 0);
+    assert.ok(p2Finish.rawWpm > 0);
+  });
+
+  it('ranks leaderboard by netWpm descending (faster finishTimeMs tiebreaker) with DNF at the bottom', async () => {
+    const fastLowAcc = await connectClient();
+    const slowHighAcc = await connectClient();
+    const dropper = await connectClient();
+
+    const created = await emitAck(fastLowAcc, 'room:create', {
+      playerName: 'FastSloppy',
+      mode: 'english',
+    });
+    await emitAck(slowHighAcc, 'room:join', {
+      roomCode: created.roomCode,
+      playerName: 'SteadyAccurate',
+    });
+    await emitAck(dropper, 'room:join', {
+      roomCode: created.roomCode,
+      playerName: 'DroppedOut',
+    });
+    await emitAck(slowHighAcc, 'room:toggleReady');
+    await emitAck(dropper, 'room:toggleReady');
+
+    const startPromise = waitForEvent(fastLowAcc, 'race:start');
+    await emitAck(fastLowAcc, 'room:start');
+    await startPromise;
+
+    await delay(40);
+    // Finishes first, but low accuracy drags netWpm down
+    const fastFinish = await emitAck(fastLowAcc, 'race:finish', { accuracy: 30 });
+    assert.equal(fastFinish.ok, true);
+
+    await delay(30);
+    // Finishes slightly later with 100% accuracy -> higher netWpm -> ranks #1
+    const finishedPromise = waitForEvent(slowHighAcc, 'race:finished');
+    const steadyFinish = await emitAck(slowHighAcc, 'race:finish', { accuracy: 100 });
+    assert.equal(steadyFinish.ok, true);
+    assert.ok(steadyFinish.finishTimeMs > fastFinish.finishTimeMs);
+    assert.ok(steadyFinish.netWpm > fastFinish.netWpm);
+
+    // Dropper disconnects -> auto-finishes with DNF at bottom
+    await disconnectSocket(dropper);
+    const finalEvent = await finishedPromise;
+    assert.equal(finalEvent.leaderboard.length, 3);
+    assert.equal(finalEvent.leaderboard[0].playerId, slowHighAcc.id);
+    assert.equal(finalEvent.leaderboard[0].rank, 1);
+    assert.equal(finalEvent.leaderboard[0].netWpm, steadyFinish.netWpm);
+    assert.equal(finalEvent.leaderboard[0].rawWpm, steadyFinish.rawWpm);
+    assert.equal(finalEvent.leaderboard[1].playerId, fastLowAcc.id);
+    assert.equal(finalEvent.leaderboard[1].rank, 2);
+    assert.equal(finalEvent.leaderboard[1].netWpm, fastFinish.netWpm);
+    assert.equal(finalEvent.leaderboard[1].rawWpm, fastFinish.rawWpm);
+    assert.equal(finalEvent.leaderboard[2].name, 'DroppedOut');
+    assert.equal(finalEvent.leaderboard[2].dnf, true);
+    assert.equal(finalEvent.leaderboard[2].rank, null);
+  });
+
   it('drives a synced 3-2-1 countdown, broadcasts progress, records official finish times, and ranks leaderboard', async () => {
     const p1 = await connectClient();
     const p2 = await connectClient();
@@ -298,7 +389,13 @@ describe('Typing Arena /server', () => {
     assert.equal(p2Finish.raceCompleted, false);
     assert.equal(p2Finish.rank, 1);
     assert.ok(p2Finish.finishTimeMs > 0);
-    assert.ok(p2Finish.wpm > 0);
+    const passageLength = created.room.passage.text.length;
+    const p2GrossWpm = passageLength / 5 / (Math.max(p2Finish.finishTimeMs, 1) / 60000);
+    const expectedP2RawWpm = Math.max(0, Math.round(p2GrossWpm));
+    const expectedP2NetWpm = Math.max(0, Math.round(p2GrossWpm * (99 / 100)));
+    assert.equal(p2Finish.rawWpm, expectedP2RawWpm);
+    assert.equal(p2Finish.netWpm, expectedP2NetWpm);
+    assert.equal(p2Finish.wpm, expectedP2NetWpm);
 
     await delay(45);
     const p1Finish = await emitAck(p1, 'race:finish', { accuracy: 96 });
@@ -306,6 +403,12 @@ describe('Typing Arena /server', () => {
     assert.equal(p1Finish.raceCompleted, true);
     assert.equal(p1Finish.rank, 2);
     assert.ok(p1Finish.finishTimeMs > p2Finish.finishTimeMs);
+    const p1GrossWpm = passageLength / 5 / (Math.max(p1Finish.finishTimeMs, 1) / 60000);
+    const expectedP1RawWpm = Math.max(0, Math.round(p1GrossWpm));
+    const expectedP1NetWpm = Math.max(0, Math.round(p1GrossWpm * (96 / 100)));
+    assert.equal(p1Finish.rawWpm, expectedP1RawWpm);
+    assert.equal(p1Finish.netWpm, expectedP1NetWpm);
+    assert.equal(p1Finish.wpm, expectedP1NetWpm);
 
     const finalEvent = await finishedPromise;
     assert.equal(finalEvent.room.status, 'finished');
@@ -313,9 +416,15 @@ describe('Typing Arena /server', () => {
     assert.equal(finalEvent.leaderboard[0].playerId, p2.id);
     assert.equal(finalEvent.leaderboard[0].rank, 1);
     assert.equal(finalEvent.leaderboard[0].finishTimeMs, p2Finish.finishTimeMs);
+    assert.equal(finalEvent.leaderboard[0].rawWpm, p2Finish.rawWpm);
+    assert.equal(finalEvent.leaderboard[0].netWpm, p2Finish.netWpm);
+    assert.equal(finalEvent.leaderboard[0].wpm, p2Finish.netWpm);
     assert.equal(finalEvent.leaderboard[1].playerId, p1.id);
     assert.equal(finalEvent.leaderboard[1].rank, 2);
     assert.equal(finalEvent.leaderboard[1].finishTimeMs, p1Finish.finishTimeMs);
+    assert.equal(finalEvent.leaderboard[1].rawWpm, p1Finish.rawWpm);
+    assert.equal(finalEvent.leaderboard[1].netWpm, p1Finish.netWpm);
+    assert.equal(finalEvent.leaderboard[1].wpm, p1Finish.netWpm);
   });
 
   it('joins mid-race arrivals as live spectators and promotes them on rematch with a fresh passage', async () => {

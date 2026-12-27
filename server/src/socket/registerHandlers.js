@@ -201,6 +201,8 @@ export function registerSocketHandlers(
         playerId: player.id,
         finishTimeMs: player.finishTimeMs,
         wpm: player.wpm,
+        rawWpm: player.rawWpm,
+        netWpm: player.netWpm,
         accuracy: player.accuracy,
         rank: player.rank,
       });
@@ -218,6 +220,8 @@ export function registerSocketHandlers(
         ok: true,
         finishTimeMs: player.finishTimeMs,
         wpm: player.wpm,
+        rawWpm: player.rawWpm,
+        netWpm: player.netWpm,
         accuracy: player.accuracy,
         rank: player.rank,
         raceCompleted,
