@@ -3,6 +3,8 @@
 - **Live Demo (Vercel):** [https://multiplayer-typing-arena.vercel.app](https://multiplayer-typing-arena.vercel.app)
 - **Backend API (Render):** [https://typearena-api.onrender.com/api/health](https://typearena-api.onrender.com/api/health)
 
+> **Note:** The backend runs on Render's free tier and spins down after 15 minutes of inactivity—the first request may take 30–50 seconds to wake up.
+
 ---
 
 ## Overview
